@@ -1,4 +1,6 @@
 """Comunicación con Telegram mediante la Bot API (solo peticiones HTTP, sin librerías extra)."""
+import json
+
 import requests
 
 from . import config
@@ -12,18 +14,49 @@ def _url(metodo):
     return f"https://api.telegram.org/bot{config.TELEGRAM_BOT_TOKEN}/{metodo}"
 
 
-def enviar(chat_id, texto):
-    respuesta = requests.post(_url("sendMessage"),
-                              data={"chat_id": chat_id, "text": texto[:LIMITE_MENSAJE]}, timeout=20)
-    datos = respuesta.json()
+class ErrorTelegram(requests.RequestException):
+    """Error de red sin la URL: la URL de Telegram contiene el token del bot."""
+
+
+def _pedir(verbo, metodo, **opciones):
+    url = _url(metodo)
+    try:
+        return getattr(requests, verbo)(url, **opciones).json()
+    except (requests.RequestException, ValueError) as error:
+        raise ErrorTelegram(f"Falló la conexión con Telegram en {metodo} ({type(error).__name__})") from None
+
+
+def _exigir_ok(datos):
     if not datos.get("ok"):
         raise RuntimeError(f"Telegram rechazó el mensaje: {datos.get('description')}")
     return datos
 
 
+def enviar(chat_id, texto):
+    return _exigir_ok(_pedir("post", "sendMessage",
+                             data={"chat_id": chat_id, "text": texto[:LIMITE_MENSAJE]}, timeout=20))
+
+
+def pedir_respuesta(chat_id, texto):
+    """Mensaje que abre el teclado en modo respuesta (para pedir el ticker)."""
+    return _exigir_ok(_pedir("post", "sendMessage", timeout=20, data={
+        "chat_id": chat_id, "text": texto, "reply_markup": json.dumps({"force_reply": True})}))
+
+
+def enviar_documento(chat_id, nombre, contenido):
+    return _exigir_ok(_pedir("post", "sendDocument", data={"chat_id": chat_id},
+                             files={"document": (nombre, contenido, "application/pdf")}, timeout=60))
+
+
+def publicar_menu(comandos):
+    """Registra el menú de comandos (botón ☰ de Telegram)."""
+    lista = [{"command": c, "description": d} for c, d in comandos]
+    return _exigir_ok(_pedir("post", "setMyCommands", data={"commands": json.dumps(lista)}, timeout=20))
+
+
 def verificar_bot():
     """Devuelve el @usuario del bot o lanza un error claro si el token es inválido."""
-    datos = requests.get(_url("getMe"), timeout=20).json()
+    datos = _pedir("get", "getMe", timeout=20)
     if not datos.get("ok"):
         raise RuntimeError("Token de Telegram inválido. Revísalo con @BotFather.")
     return datos["result"]["username"]
@@ -31,7 +64,7 @@ def verificar_bot():
 
 def preparar_polling():
     """Quita un webhook previo; si existe, getUpdates no funciona."""
-    requests.get(_url("deleteWebhook"), timeout=20)
+    _pedir("get", "deleteWebhook", timeout=20)
 
 
 def obtener_mensajes(offset=None, espera=0):
@@ -39,7 +72,7 @@ def obtener_mensajes(offset=None, espera=0):
     parametros = {"timeout": espera}
     if offset is not None:
         parametros["offset"] = offset
-    datos = requests.get(_url("getUpdates"), params=parametros, timeout=espera + 15).json()
+    datos = _pedir("get", "getUpdates", params=parametros, timeout=espera + 15)
     if not datos.get("ok"):
         raise RuntimeError(f"getUpdates falló: {datos.get('description')}")
     return datos["result"]
@@ -51,5 +84,5 @@ def confirmar_leidos(ultimo_update_id):
 
 
 def chat_autorizado(chat_id):
-    """Si TELEGRAM_CHAT_ID está configurado, solo ese chat puede usar el bot."""
-    return not config.TELEGRAM_CHAT_ID or str(chat_id) == config.TELEGRAM_CHAT_ID
+    """Solo TELEGRAM_CHAT_ID puede usar el bot; sin configurarlo, nadie."""
+    return bool(config.TELEGRAM_CHAT_ID) and str(chat_id) == config.TELEGRAM_CHAT_ID
