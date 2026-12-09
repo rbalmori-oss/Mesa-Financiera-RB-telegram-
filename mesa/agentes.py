@@ -1,6 +1,6 @@
 """Los tres agentes de la Mesa Financiera.
 
-  Iris  · La Recolectora  (Agente 1) → consulta Alpha Vantage por MCP y entrega una FICHA (JSON)
+  Iris  · La Recolectora  (Agente 1) → lee Yahoo Finance (o Alpha Vantage por MCP) y entrega una FICHA (JSON)
   Euler · El Analista     (Agente 2) → recibe la ficha, Python calcula y Claude interpreta → ANÁLISIS (JSON)
   Vera  · La Comunicadora (Agente 3) → recibe el análisis y redacta la NOTA final para Telegram
   (Batuta, el orquestador que los dirige, vive en mesa/pipeline.py)
@@ -9,7 +9,7 @@ Regla de oro: los números los calcula el código; la IA solo interpreta.
 """
 import json
 
-from . import config
+from . import config, datos
 
 DESCARGO = "Nota educativa, no es recomendación de inversión."
 FIRMA_VERA = "✍️ Vera · Comunicadora"
@@ -98,6 +98,11 @@ def agente_recolector(ticker):
     """Devuelve (ficha, herramientas_usadas)."""
     if config.MODO_SIMULACION:
         return ficha_demo(ticker, "modo simulación"), []
+    if config.FUENTE_DATOS != "alphavantage":      # Yahoo: Python lee los datos, sin gastar IA
+        try:
+            return datos.ficha_yahoo(ticker), ["yfinance"]
+        except Exception as error:                 # Yahoo caído, bloqueado o ticker inexistente
+            return ficha_demo(ticker, f"Yahoo Finance no disponible: {type(error).__name__}"), []
     try:
         texto, herramientas = llamar_claude(PROMPT_RECOLECTOR, f"Acción: {ticker}", usar_mcp=True)
         ficha = extraer_json(texto)
@@ -177,7 +182,7 @@ PROMPT_COMUNICADOR = f"""Eres Vera, la Comunicadora (Agente 3). Con el análisis
 Tu personalidad: clara, breve y honesta sobre los límites del análisis.
 - Máximo 900 caracteres, español claro, 3 a 5 emojis como máximo.
 - Estructura: título con ticker · cifras clave · semáforo de riesgo · interpretación · pregunta para investigar.
-- Usa solo las cifras recibidas; si la fuente dice DEMO, adviértelo en la primera línea.
+- Usa solo las cifras recibidas y la moneda de la ficha (si no hay, USD); si la fuente dice DEMO, adviértelo en la primera línea.
 - Cierra SIEMPRE con: "{DESCARGO}"
 Texto plano, sin Markdown."""
 
@@ -186,7 +191,7 @@ def nota_simulada(analisis):
     f, ind, lec = analisis["ficha"], analisis["indicadores"], analisis["lectura"]
     return (f"{FIRMA_VERA}\n⚠️ {f['fuente']}\n"
             f"📊 {f['ticker']} · {f['nombre']}\n"
-            f"Precio: {f['precio']} USD ({ind['cambio_pct']} % en el día)\n"
+            f"Precio: {f['precio']} {f.get('moneda') or 'USD'} ({ind['cambio_pct']} % en el día)\n"
             f"Riesgo: {ind['semaforo_beta']} (beta {ind['beta']})\n"
             f"{lec['lectura_precio']}\n"
             f"{lec['lectura_valuacion']}\n"

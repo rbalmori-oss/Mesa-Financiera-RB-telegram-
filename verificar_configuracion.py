@@ -1,7 +1,7 @@
 """Revisa que todo esté listo, sin mostrar el valor de ninguna llave.
 
   python verificar_configuracion.py           → revisa llaves y el token de Telegram
-  python verificar_configuracion.py --mcp     → además prueba el MCP de Alpha Vantage (gasta 1 consulta)
+  python verificar_configuracion.py --datos   → además prueba la fuente de datos
 """
 import sys
 
@@ -22,17 +22,17 @@ def main():
             errores += 1
             print(f"  Telegram                ❌ {error}")
 
-    if "--mcp" in sys.argv:
+    if "--datos" in sys.argv or "--mcp" in sys.argv:
         if config.MODO_SIMULACION:
-            print("  MCP Alpha Vantage       ⬜ omitido: faltan ANTHROPIC_API_KEY o ALPHAVANTAGE_API_KEY")
+            print("  Fuente de datos         ⬜ omitida: estás en modo simulación")
         else:
             from mesa.agentes import agente_recolector
             ficha, herramientas = agente_recolector("IBM")
-            if ficha["fuente"].startswith("Alpha Vantage"):
-                print(f"  MCP Alpha Vantage       ✅ respondió (herramientas: {', '.join(herramientas) or 'n/d'})")
+            if "DEMO" not in ficha["fuente"]:
+                print(f"  Fuente de datos         ✅ {ficha['fuente']} (herramientas: {', '.join(herramientas) or 'n/d'})")
             else:
                 errores += 1
-                print(f"  MCP Alpha Vantage       ❌ {ficha['fuente']}")
+                print(f"  Fuente de datos         ❌ {ficha['fuente']}")
 
     if config.MODO_SIMULACION:
         print("\nℹ️  Estás en MODO SIMULACIÓN: todo funciona, pero con datos ficticios.")

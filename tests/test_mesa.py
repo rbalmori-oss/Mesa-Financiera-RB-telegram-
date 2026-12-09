@@ -62,6 +62,7 @@ def test_cadena_completa_output_es_input():
 
 def test_mcp_caido_usa_respaldo_demo(monkeypatch):
     monkeypatch.setattr(config, "MODO_SIMULACION", False)
+    monkeypatch.setattr(config, "FUENTE_DATOS", "alphavantage")
 
     def falla(*args, **kwargs):
         raise ConnectionError("sin red")
@@ -73,6 +74,7 @@ def test_mcp_caido_usa_respaldo_demo(monkeypatch):
 def test_agentes_reales_encadenan_con_claude_simulado(monkeypatch):
     """Imita las respuestas de Claude para revisar el camino 'real' sin gastar llaves."""
     monkeypatch.setattr(config, "MODO_SIMULACION", False)
+    monkeypatch.setattr(config, "FUENTE_DATOS", "alphavantage")
 
     def claude_falso(system, mensaje, usar_mcp=False, max_tokens=900):
         if usar_mcp:

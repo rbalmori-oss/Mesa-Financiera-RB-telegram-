@@ -1,4 +1,4 @@
-"""Revisión única de mensajes pendientes. Lo ejecuta GitHub Actions cada 10 minutos.
+"""Revisión única de mensajes pendientes. Uso manual (la nube usa bot_horario.py).
 
 No necesita tu computadora encendida: lee los /analiza que escribiste en Telegram,
 corre la cadena de agentes para cada uno, responde y termina.
@@ -37,7 +37,7 @@ def main():
                 if resultado:
                     print(f"✅ {resultado['ticker']} atendido · evidencia: {resultado['archivo']}")
         except Exception as error:                           # un error no detiene a los demás
-            print(f"⚠️ Error con el mensaje {actualizacion['update_id']}: {type(error).__name__}: {error}")
+            print(f"⚠️ Error con el mensaje {actualizacion['update_id']}: {type(error).__name__}")
         finally:
             confirmar_leidos(actualizacion["update_id"])      # nunca se procesa dos veces
 

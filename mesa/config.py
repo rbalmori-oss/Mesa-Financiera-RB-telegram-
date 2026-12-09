@@ -28,11 +28,25 @@ ALPHAVANTAGE_API_KEY = _texto("ALPHAVANTAGE_API_KEY")
 MODELO     = _texto("MODELO", "claude-haiku-5-5")        # modelo rápido y económico
 MODO_CLASE = _bandera("MODO_CLASE", "1")                  # 1 = muestra cada entrega entre agentes
 
-# Modo simulación: sin llaves de IA ni de datos. Se activa solo o con MODO_SIMULACION=1.
-MODO_SIMULACION = _bandera("MODO_SIMULACION") or not (ANTHROPIC_API_KEY and ALPHAVANTAGE_API_KEY)
+# Modo simulación: se activa solo si falta una llave necesaria, o con MODO_SIMULACION=1.
+FUENTE_DATOS = _texto("FUENTE_DATOS", "yahoo").lower()    # "yahoo" (sin llave) o "alphavantage" (MCP)
+if FUENTE_DATOS != "alphavantage":
+    FUENTE_DATOS = "yahoo"
+MODO_SIMULACION = (_bandera("MODO_SIMULACION") or not ANTHROPIC_API_KEY
+                   or (FUENTE_DATOS == "alphavantage" and not ALPHAVANTAGE_API_KEY))
 
-MAX_ANALISIS_POR_RUN = int(_texto("MAX_ANALISIS_POR_RUN", "3"))   # cuida la cuota de Alpha Vantage
+# Horario del bot automático (bot_horario.py)
+ZONA        = _texto("ZONA", "America/Monterrey")
+HORA_INICIO = int(_texto("HORA_INICIO", "18"))
+HORA_FIN    = int(_texto("HORA_FIN", "22"))
+MAX_IA_POR_NOCHE = int(_texto("MAX_IA_POR_NOCHE", "10"))   # tope de pedidos a la IA por Telegram
+
+MAX_ANALISIS_POR_RUN = int(_texto("MAX_ANALISIS_POR_RUN", "3"))   # límite de la revisión única
 CARPETA_SALIDAS = _texto("CARPETA_SALIDAS", "salidas")
+
+
+def nombre_fuente():
+    return "Alpha Vantage vía MCP" if FUENTE_DATOS == "alphavantage" else "Yahoo Finance (yfinance)"
 
 
 def resumen():
@@ -45,5 +59,6 @@ def resumen():
         "ANTHROPIC_API_KEY": estado(ANTHROPIC_API_KEY),
         "ALPHAVANTAGE_API_KEY": estado(ALPHAVANTAGE_API_KEY),
         "MODELO": MODELO,
+        "FUENTE_DATOS": nombre_fuente(),
         "MODO_SIMULACION": "sí" if MODO_SIMULACION else "no (datos y agentes reales)",
     }

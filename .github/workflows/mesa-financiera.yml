@@ -1,26 +1,28 @@
 # Mesa Financiera en la nube: funciona con tu computadora apagada.
-#  · Cada 10 minutos revisa si escribiste /analiza TICKER en Telegram y responde.
-#  · También puedes lanzarlo a mano (incluso desde la app de GitHub en tu celular):
-#    Actions → mesa-financiera → Run workflow → escribe el ticker.
+#  · Todos los días, de 18:00 a 22:00 (Monterrey, UTC-6), el bot escucha y responde al momento.
+#  · A mano: Actions → mesa-financiera → Run workflow.
+#      - con ticker: analiza esa acción y la envía a Telegram
+#      - sin ticker: escucha los minutos que indiques (para probar a cualquier hora)
 name: mesa-financiera
 
 on:
-  schedule:
-    - cron: "*/10 * * * *"          # hora UTC; GitHub puede retrasar unos minutos las ejecuciones
+  schedule:                              # hora UTC; GitHub puede retrasar u omitir ejecuciones
+    - cron: "47 23 * * *"                # 17:47 Monterrey (abre a las 18:00)
+    - cron: "17 0-3 * * *"               # 18:17 a 21:17: respaldo si la primera falló
   workflow_dispatch:
     inputs:
       ticker:
-        description: "Ticker a analizar (déjalo vacío para solo revisar Telegram)"
+        description: "Ticker a analizar (vacío = escuchar Telegram)"
         required: false
-        default: "AAPL"
+        default: ""
+      minutos:
+        description: "Minutos de escucha si no hay ticker (vacío = respetar horario)"
+        required: false
+        default: "15"
       simulacion:
         description: "Modo simulación (sin gastar llaves)"
         type: boolean
         default: false
-
-concurrency:                        # evita dos ejecuciones al mismo tiempo
-  group: mesa-financiera
-  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -28,33 +30,44 @@ permissions:
 jobs:
   mesa:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    env:
-      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
-      MODO_SIMULACION: ${{ inputs.simulacion && '1' || '0' }}
-      TICKER: ${{ inputs.ticker }}  # se pasa como variable, nunca se pega dentro del comando
+    timeout-minutes: 300
+    concurrency:                         # un solo bot escuchando a la vez
+      group: ${{ inputs.ticker && format('mesa-manual-{0}', github.run_id) || 'mesa-escucha' }}
+      cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1          # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0      # v7.1.0
         with:
           python-version: "3.12"
           cache: pip
       - name: Instalar dependencias
         run: pip install -r requirements.txt
 
-      - name: Analizar el ticker indicado a mano
-        if: github.event_name == 'workflow_dispatch' && env.TICKER != ''
-        run: python analizar.py "$TICKER" --telegram
-
-      - name: Revisar mensajes pendientes en Telegram
-        run: python revisar_telegram.py
+      - name: Ejecutar la Mesa Financiera
+        env:                             # las llaves solo existen en este paso
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+          FUENTE_DATOS: ${{ vars.FUENTE_DATOS || 'yahoo' }}
+          MAX_IA_POR_NOCHE: ${{ vars.MAX_IA_POR_NOCHE || '10' }}
+          MODO_SIMULACION: ${{ inputs.simulacion && '1' || '0' }}
+          TICKER: ${{ inputs.ticker }}   # se pasa como variable, nunca se pega dentro del comando
+          MINUTOS: ${{ inputs.minutos }}
+        run: |
+          if [ -n "$TICKER" ]; then
+            python analizar.py "$TICKER" --telegram
+          elif [ -n "$MINUTOS" ]; then
+            python bot_horario.py --minutos "$MINUTOS"
+          else
+            python bot_horario.py
+          fi
 
       - name: Guardar evidencias
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9    # v7.0.2
         with:
           name: evidencias-${{ github.run_number }}
           path: salidas/

@@ -5,7 +5,7 @@ un ecosistema de **3 agentes financieros** que se pasan el trabajo en cadena y s
 
 ```
 Telegram /analiza AAPL ─► Batuta · Orquestador (mesa/pipeline.py)
-   ├─ Iris  · Recolectora  (Agente 1: Claude + MCP de Alpha Vantage) ─► ficha JSON
+   ├─ Iris  · Recolectora  (Agente 1: Yahoo Finance, o Claude + MCP de Alpha Vantage) ─► ficha JSON
    ├─ Euler · Analista     (Agente 2: Python calcula, Claude interpreta) ─► análisis JSON
    └─ Vera  · Comunicadora (Agente 3: Claude redacta) ─► nota final en Telegram
 ```
@@ -29,27 +29,30 @@ Usa siempre estos nombres (Batuta, Iris, Euler, Vera) al explicar el sistema: co
 | Para qué | Comando |
 |---|---|
 | Instalar | `pip install -r requirements.txt pytest` |
-| Pruebas (sin llaves) | `pytest -q` → debe decir `20 passed` o más |
+| Pruebas (sin llaves) | `pytest -q` → debe decir `35 passed` o más |
 | Cadena en simulación | `python analizar.py AAPL --simulacion` |
-| Revisar configuración | `python verificar_configuracion.py` (`--mcp` gasta 1 consulta) |
+| Revisar configuración | `python verificar_configuracion.py` (`--datos` prueba la fuente) |
 | Cadena real | `python analizar.py AAPL` |
 | Cadena real + Telegram | `python analizar.py AAPL --telegram` |
 | Saber el chat_id | `python obtener_chat_id.py` (antes escribe "hola" al bot) |
+| Bot por horario | `python bot_horario.py` (`--minutos 15` para probar) |
 | Bot en vivo | `python bot_continuo.py` (Ctrl + C para detener) |
 
 Las llaves se leen de variables de entorno o del archivo `.env` (plantilla: `.env.example`).
-Si faltan `ANTHROPIC_API_KEY` o `ALPHAVANTAGE_API_KEY`, el sistema entra solo en **modo simulación**.
+La fuente se elige con `FUENTE_DATOS` (`yahoo` por defecto, o `alphavantage`).
+Si falta `ANTHROPIC_API_KEY` (o `ALPHAVANTAGE_API_KEY` al usar esa fuente), el sistema entra solo en **modo simulación**.
 
 ## Rutina "ejecuta la actividad"
 Cuando te pidan ejecutar o probar la actividad, sigue este orden y reporta cada resultado:
 1. Instala dependencias y corre `pytest -q`.
 2. Corre `python analizar.py AAPL --simulacion` y muestra las entregas 1→2 y 2→3.
 3. Corre `python verificar_configuracion.py`. Si hay llaves, pregunta si desea el modo real.
-4. En modo real, corre `python analizar.py <TICKER>` y confirma que la fuente diga "Alpha Vantage vía MCP".
+4. En modo real, corre `python analizar.py <TICKER>` y confirma que la fuente no diga DEMO (para la rúbrica: `FUENTE_DATOS=alphavantage` y "Alpha Vantage vía MCP").
 5. Indica dónde quedó la evidencia (`salidas/*.json`) y qué capturas tomar para la rúbrica.
 
 ## Estructura
 - `mesa/config.py` llaves y modos · `mesa/agentes.py` los 3 agentes · `mesa/pipeline.py` el orquestador
-- `mesa/telegram_io.py` Bot API · `mesa/comandos.py` interpreta `/analiza`
-- `revisar_telegram.py` lo usa GitHub Actions cada 10 minutos (funciona con la computadora apagada)
+- `mesa/telegram_io.py` Bot API · `mesa/comandos.py` interpreta el menú de comandos
+- `mesa/datos.py` Yahoo Finance · `mesa/reporte.py` PDF
+- `bot_horario.py` lo usa GitHub Actions de 18:00 a 22:00 (funciona con la computadora apagada)
 - `.github/workflows/` automatizaciones · `tests/` pruebas en simulación
