@@ -29,7 +29,7 @@ Usa siempre estos nombres (Batuta, Iris, Euler, Vera) al explicar el sistema: co
 | Para qué | Comando |
 |---|---|
 | Instalar | `pip install -r requirements.txt pytest` |
-| Pruebas (sin llaves) | `pytest -q` → debe decir `35 passed` o más |
+| Pruebas (sin llaves) | `pytest -q` → debe decir `44 passed` o más |
 | Cadena en simulación | `python analizar.py AAPL --simulacion` |
 | Revisar configuración | `python verificar_configuracion.py` (`--datos` prueba la fuente) |
 | Cadena real | `python analizar.py AAPL` |
@@ -53,6 +53,6 @@ Cuando te pidan ejecutar o probar la actividad, sigue este orden y reporta cada 
 ## Estructura
 - `mesa/config.py` llaves y modos · `mesa/agentes.py` los 3 agentes · `mesa/pipeline.py` el orquestador
 - `mesa/telegram_io.py` Bot API · `mesa/comandos.py` interpreta el menú de comandos
-- `mesa/datos.py` Yahoo Finance · `mesa/reporte.py` PDF
+- `mesa/datos.py` Yahoo Finance · `mesa/secciones.py` vistas sin IA · `mesa/reporte.py` PDF
 - `bot_horario.py` lo usa GitHub Actions de 18:00 a 22:00 (funciona con la computadora apagada)
 - `.github/workflows/` automatizaciones · `tests/` pruebas en simulación

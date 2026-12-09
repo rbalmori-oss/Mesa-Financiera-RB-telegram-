@@ -27,9 +27,13 @@ def _activo(ticker):
     return yfinance.Ticker(simbolo_yahoo(ticker))
 
 
-def ficha_yahoo(ticker):
+def info_yahoo(ticker):
+    return _activo(ticker).info or {}
+
+
+def ficha_yahoo(ticker, info=None):
     """Ficha con las mismas claves que usa Euler. Lanza ValueError si Yahoo no trae precio."""
-    info = _activo(ticker).info or {}
+    info = info_yahoo(ticker) if info is None else info
     precio = _numero(info.get("currentPrice") or info.get("regularMarketPrice"))
     if precio is None:
         raise ValueError("Yahoo Finance no devolvió precio")

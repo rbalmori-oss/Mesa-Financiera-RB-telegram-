@@ -8,7 +8,7 @@ import time
 import requests
 
 from mesa import config
-from mesa.comandos import MENU, atender
+from mesa.comandos import MENU, atender_actualizacion
 from mesa.telegram_io import obtener_mensajes, preparar_polling, publicar_menu, verificar_bot
 
 
@@ -22,11 +22,10 @@ def main():
         try:
             for actualizacion in obtener_mensajes(offset=offset, espera=30):
                 offset = actualizacion["update_id"] + 1
-                if "message" in actualizacion:
-                    try:
-                        atender(actualizacion["message"])
-                    except Exception as error:
-                        print(f"⚠️ Error al atender un mensaje: {type(error).__name__}")
+                try:
+                    atender_actualizacion(actualizacion)
+                except Exception as error:
+                    print(f"⚠️ Error al atender un mensaje: {type(error).__name__}")
         except requests.RequestException as error:
             print("Conexión inestable, reintento en 5 s:", error)
             time.sleep(5)

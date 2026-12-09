@@ -5,24 +5,39 @@ from zoneinfo import ZoneInfo
 
 from . import config
 from .agentes import agente_recolector
-from .datos import historial_yahoo
+from .datos import ficha_yahoo, historial_yahoo, info_yahoo
 from .pipeline import normalizar_ticker, pipeline
-from .telegram_io import chat_autorizado, enviar, enviar_documento, pedir_respuesta
+from .secciones import SECCIONES, texto_seccion
+from .telegram_io import (chat_autorizado, confirmar_boton, enviar, enviar_botones, enviar_documento,
+                          pedir_respuesta)
 
 MENU = [
-    ("menu", "Ver las opciones"),
-    ("analiza", "Análisis con los 3 agentes: /analiza AAPL"),
-    ("precio", "Cotización rápida: /precio AAPL"),
-    ("pdf", "Reporte en PDF: /pdf AAPL"),
+    ("menu", "Botones para una acción: /menu AAPL"),
+    ("kpis", "KPIs principales"),
+    ("fundamental", "Análisis fundamental"),
+    ("tecnico", "Análisis técnico"),
+    ("valuacion", "Valuación"),
+    ("analiza", "Análisis completo con los 3 agentes"),
+    ("pdf", "Reporte en PDF"),
+    ("precio", "Cotización rápida"),
     ("estado", "Modo, fuente de datos y horario"),
 ]
-CON_TICKER = ("/analiza", "/precio", "/pdf")
+CON_TICKER = ("/menu", *SECCIONES, "/analiza", "/precio", "/pdf")
+SIN_IA = tuple(SECCIONES)
+ATAJOS = {"1": "/kpis", "2": "/fundamental", "3": "/tecnico", "4": "/valuacion"}
+BOTONES = [[("1️⃣ KPIs", "/kpis"), ("2️⃣ Fundamental", "/fundamental")],
+           [("3️⃣ Técnico", "/tecnico"), ("4️⃣ Valuación", "/valuacion")],
+           [("🧠 Completo", "/analiza"), ("📄 PDF", "/pdf")]]
 PREGUNTA = "Escribe el ticker para {} (ejemplo: AAPL)"
-PATRON_PREGUNTA = re.compile(r"Escribe el ticker para (/analiza|/precio|/pdf)\b")
+PATRON_PREGUNTA = re.compile(r"Escribe el ticker para (/[a-z]+)\b")
 
-AYUDA = ("🤖 Mesa Financiera de 3 agentes\n"
-         + "\n".join(f"/{c} · {d}" for c, d in MENU)
-         + "\nBatuta dirige: Iris (datos) → Euler (análisis) → Vera (nota)")
+AYUDA = ("🤖 Mesa Financiera · Batuta dirige: Iris (datos) → Euler (análisis) → Vera (nota)\n\n"
+         "Menú de opciones (agrega el ticker):\n"
+         "/menu AAPL → botones\n"
+         "1️⃣ /kpis AAPL\n2️⃣ /fundamental AAPL\n3️⃣ /tecnico AAPL\n4️⃣ /valuacion AAPL\n"
+         "🧠 /analiza AAPL → análisis completo\n📄 /pdf AAPL → reporte PDF\n"
+         "💵 /precio AAPL → cotización rápida\n⚙️ /estado\n\n"
+         "Atajo: escribe el número y el ticker, por ejemplo: 3 MSFT")
 
 
 _consumo = {"dia": None, "usados": 0}
@@ -37,7 +52,8 @@ def consumo_de_hoy():
 
 def apartar_uso_ia(comando):
     """True si se puede atender. Cuenta solo lo que gasta IA; se reinicia cada día o al reiniciar el bot."""
-    gasta = not config.MODO_SIMULACION and (comando != "/precio" or config.FUENTE_DATOS == "alphavantage")
+    gasta = (not config.MODO_SIMULACION and comando not in SIN_IA and comando != "/menu"
+             and (comando != "/precio" or config.FUENTE_DATOS == "alphavantage"))
     if not gasta:
         return True
     if consumo_de_hoy() >= config.MAX_IA_POR_NOCHE:
@@ -54,9 +70,11 @@ def interpretar(mensaje):
         return "", ""
     if partes[0].startswith("/"):
         return partes[0].split("@")[0].lower(), partes[1] if len(partes) > 1 else ""
+    if partes[0] in ATAJOS and len(partes) > 1:
+        return ATAJOS[partes[0]], partes[1]
     previo = mensaje.get("reply_to_message") or {}
     pregunta = PATRON_PREGUNTA.match(previo.get("text") or "")
-    if pregunta and (previo.get("from") or {}).get("is_bot"):
+    if pregunta and pregunta.group(1) in CON_TICKER and (previo.get("from") or {}).get("is_bot"):
         return pregunta.group(1), partes[0]
     return "", ""
 
@@ -105,15 +123,30 @@ def responder_pdf(chat_id, ticker):
     return resultado
 
 
-def atender(mensaje):
-    """Procesa un mensaje de Telegram. Devuelve el resultado del pipeline o None."""
-    chat_id = mensaje["chat"]["id"]
+def mostrar_botones(chat_id, ticker):
+    enviar_botones(chat_id, f"📋 Menú para {ticker}. Elige una opción:",
+                   [[(etiqueta, f"{comando}:{ticker}") for etiqueta, comando in fila] for fila in BOTONES])
+    enviar(chat_id, AYUDA)
 
-    if not chat_autorizado(chat_id):
-        enviar(chat_id, "Este bot es privado.")
-        return None
 
-    comando, argumento = interpretar(mensaje)
+def responder_seccion(chat_id, comando, ticker):
+    """Vista rápida con datos de Yahoo, sin IA."""
+    try:
+        if config.MODO_SIMULACION:
+            ficha, _ = agente_recolector(ticker)
+            info, historial = {}, historial_demo()
+        else:
+            info = info_yahoo(ticker)
+            ficha = ficha_yahoo(ticker, info)
+            historial = historial_yahoo(ticker) if comando == "/tecnico" else []
+    except Exception:
+        enviar(chat_id, f"⚠️ No pude obtener datos de {ticker}. Revisa el ticker o intenta más tarde.")
+        return
+    enviar(chat_id, texto_seccion(comando, ficha, info, historial))
+
+
+def ejecutar(chat_id, comando, argumento):
+    """Ejecuta un comando ya autorizado. Devuelve el resultado del pipeline o None."""
     if comando == "/estado":
         enviar(chat_id, texto_estado())
         return None
@@ -134,15 +167,52 @@ def atender(mensaje):
         return None
 
     try:
-        if comando == "/precio":
+        if comando == "/menu":
+            mostrar_botones(chat_id, ticker)
+        elif comando in SECCIONES:
+            responder_seccion(chat_id, comando, ticker)
+        elif comando == "/precio":
             responder_precio(chat_id, ticker)
-            return None
-        if comando == "/pdf":
+        elif comando == "/pdf":
             return responder_pdf(chat_id, ticker)
-        resultado = pipeline(ticker, avisar=lambda t: enviar(chat_id, t))
-        enviar(chat_id, resultado["entrega_3_nota"])
-        return resultado
+        else:
+            resultado = pipeline(ticker, avisar=lambda t: enviar(chat_id, t))
+            enviar(chat_id, resultado["entrega_3_nota"])
+            return resultado
+        return None
     except Exception as error:
         enviar(chat_id, f"⚠️ No pude completar {comando} ({type(error).__name__}). "
                         "Revisa llaves y saldo, o intenta en unos minutos.")
         raise
+
+
+def atender(mensaje):
+    """Procesa un mensaje escrito en Telegram."""
+    chat_id = mensaje["chat"]["id"]
+    if not chat_autorizado(chat_id):
+        enviar(chat_id, "Este bot es privado.")
+        return None
+    return ejecutar(chat_id, *interpretar(mensaje))
+
+
+def atender_boton(pulsacion):
+    """Procesa la pulsación de un botón. El dato llega de fuera: se valida igual que un mensaje."""
+    chat_id = ((pulsacion.get("message") or {}).get("chat") or {}).get("id")
+    try:
+        confirmar_boton(pulsacion.get("id"))
+    except Exception:
+        pass
+    if chat_id is None or not chat_autorizado(chat_id):
+        return None
+    comando, _, ticker = str(pulsacion.get("data") or "").partition(":")
+    if comando not in {c for fila in BOTONES for _, c in fila} or not ticker:
+        return None
+    return ejecutar(chat_id, comando, ticker)
+
+
+def atender_actualizacion(actualizacion):
+    if "callback_query" in actualizacion:
+        return atender_boton(actualizacion["callback_query"])
+    if "message" in actualizacion:
+        return atender(actualizacion["message"])
+    return None

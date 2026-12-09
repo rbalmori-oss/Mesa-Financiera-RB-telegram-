@@ -58,7 +58,7 @@ def test_yahoo_caido_marca_demo_y_precio_no_muestra_cifras_falsas(monkeypatch, b
 
 
 def test_menu_estado_y_precio(buzon):
-    for orden in ("/start", "/menu"):
+    for orden in ("/start", "/ayuda"):
         comandos.atender(msg(orden))
         assert all(f"/{c}" in buzon[-1][1] for c, _ in comandos.MENU)
     comandos.atender(msg("/estado"))
@@ -114,7 +114,7 @@ def test_escucha_atiende_confirma_y_termina(monkeypatch):
     atendidos, confirmados = [], []
     monkeypatch.setattr(bot_horario, "obtener_mensajes",
                         lambda offset, espera: [{"update_id": 7, "message": msg("/menu")}])
-    monkeypatch.setattr(bot_horario, "atender", atendidos.append)
+    monkeypatch.setattr(bot_horario, "atender_actualizacion", atendidos.append)
     monkeypatch.setattr(bot_horario, "confirmar_leidos", confirmados.append)
     bot_horario.escuchar(datetime(2026, 12, 8, 22, 0, tzinfo=zona), lambda: next(horas))
     assert len(atendidos) == 1 and confirmados == [7]
@@ -132,3 +132,55 @@ def test_tope_de_ia_por_noche(monkeypatch, buzon):
         comandos.atender(msg("/analiza AAPL"))
     assert len(llamadas) == 2 and "Tope" in buzon[-1][1]
     assert comandos.apartar_uso_ia("/precio")                 # con Yahoo el precio no gasta IA
+
+
+@pytest.fixture
+def botones(monkeypatch):
+    vistos = []
+    monkeypatch.setattr(comandos, "enviar_botones", lambda chat, texto, filas: vistos.append((texto, filas)))
+    monkeypatch.setattr(comandos, "confirmar_boton", lambda i: None)
+    return vistos
+
+
+def pulsar(dato, chat=111):
+    return {"callback_query": {"id": "1", "data": dato, "message": {"chat": {"id": chat}}}}
+
+
+def test_menu_con_ticker_muestra_seis_botones(buzon, botones):
+    comandos.atender(msg("/menu aapl"))
+    texto, filas = botones[-1]
+    assert "Menú para AAPL" in texto and sum(len(f) for f in filas) == 6
+    assert all(dato.endswith(":AAPL") and len(dato.encode()) <= 64 for f in filas for _, dato in f)
+    comandos.atender(msg("/menu"))
+    assert buzon[-1][0] == "pregunta"
+
+
+@pytest.mark.parametrize("orden", ["/kpis msft", "/fundamental msft", "/tecnico msft", "/valuacion msft", "3 msft"])
+def test_secciones_y_atajos(orden, buzon):
+    comandos.atender(msg(orden))
+    assert "MSFT" in buzon[-1][1] and "DEMO" in buzon[-1][1] and agentes.DESCARGO in buzon[-1][1]
+
+
+def test_boton_ejecuta_y_rechaza_datos_ajenos(buzon, botones):
+    comandos.atender_actualizacion(pulsar("/kpis:AAPL"))
+    assert "KPIs · AAPL" in buzon[-1][1]
+    antes = len(buzon)
+    for mala in (pulsar("/kpis:AAPL", chat=999), pulsar("/estado:AAPL"), pulsar("basura"), pulsar("/kpis:")):
+        comandos.atender_actualizacion(mala)
+    assert len(buzon) == antes
+    comandos.atender_actualizacion(pulsar("/kpis:A;rm"))
+    assert "ticker válido" in buzon[-1][1]
+
+
+def test_secciones_no_gastan_ia(monkeypatch):
+    monkeypatch.setattr(config, "MODO_SIMULACION", False)
+    monkeypatch.setattr(config, "MAX_IA_POR_NOCHE", 0)
+    assert all(comandos.apartar_uso_ia(c) for c in ("/menu", "/kpis", "/fundamental", "/tecnico", "/valuacion"))
+    assert not comandos.apartar_uso_ia("/analiza") and not comandos.apartar_uso_ia("/pdf")
+
+
+def test_indicadores_tecnicos():
+    from mesa.secciones import media, rsi
+    assert media([1, 2, 3, 4], 2) == 3.5 and media([1], 2) is None
+    assert rsi(list(range(30))) == 100.0 and rsi(list(range(30, 0, -1))) == 0.0
+    assert rsi([5] * 30) == 50.0 and rsi([1, 2]) is None

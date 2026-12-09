@@ -43,6 +43,18 @@ def pedir_respuesta(chat_id, texto):
         "chat_id": chat_id, "text": texto, "reply_markup": json.dumps({"force_reply": True})}))
 
 
+def enviar_botones(chat_id, texto, filas):
+    """filas: [[(etiqueta, dato), …], …] → botones debajo del mensaje."""
+    teclado = [[{"text": etiqueta, "callback_data": dato} for etiqueta, dato in fila] for fila in filas]
+    return _exigir_ok(_pedir("post", "sendMessage", timeout=20, data={
+        "chat_id": chat_id, "text": texto, "reply_markup": json.dumps({"inline_keyboard": teclado})}))
+
+
+def confirmar_boton(callback_id):
+    """Quita el relojito del botón. Si la pulsación ya es vieja, Telegram lo rechaza y no importa."""
+    _pedir("post", "answerCallbackQuery", data={"callback_query_id": callback_id}, timeout=20)
+
+
 def enviar_documento(chat_id, nombre, contenido):
     return _exigir_ok(_pedir("post", "sendDocument", data={"chat_id": chat_id},
                              files={"document": (nombre, contenido, "application/pdf")}, timeout=60))
@@ -69,7 +81,7 @@ def preparar_polling():
 
 def obtener_mensajes(offset=None, espera=0):
     """Mensajes pendientes. Telegram los guarda hasta 24 h si nadie los lee."""
-    parametros = {"timeout": espera}
+    parametros = {"timeout": espera, "allowed_updates": json.dumps(["message", "callback_query"])}
     if offset is not None:
         parametros["offset"] = offset
     datos = _pedir("get", "getUpdates", params=parametros, timeout=espera + 15)
