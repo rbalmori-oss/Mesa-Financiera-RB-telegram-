@@ -26,7 +26,11 @@ Tú en Telegram: /analiza AAPL
 
 | Comando | Qué hace |
 |---|---|
-| `/menu` | Muestra las opciones |
+| `/menu AAPL` | Seis botones para esa acción |
+| `/kpis AAPL` (o `1 AAPL`) | Precio, rango, beta y volumen (sin IA) |
+| `/fundamental AAPL` (o `2 AAPL`) | Ingresos, márgenes, ROE y deuda (sin IA) |
+| `/tecnico AAPL` (o `3 AAPL`) | Medias de 50 y 200 días y RSI (sin IA) |
+| `/valuacion AAPL` (o `4 AAPL`) | P/E, P/B, EV/EBITDA y dividendo (sin IA) |
 | `/analiza AAPL` | Análisis con los tres agentes |
 | `/precio AAPL` | Cotización rápida (con Yahoo no usa IA) |
 | `/pdf AAPL` | Reporte en PDF con gráfica de un año (usa IA) |
@@ -77,7 +81,7 @@ Las instrucciones paso a paso están en [`docs/`](docs/): Guía del estudiante y
 ## Empezar en 1 minuto, sin llaves
 ```bash
 pip install -r requirements.txt pytest
-pytest -q                               # 35 passed
+pytest -q                               # 44 passed
 python analizar.py AAPL --simulacion    # la cadena completa con datos ficticios
 ```
 

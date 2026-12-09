@@ -15,7 +15,7 @@ from zoneinfo import ZoneInfo
 import requests
 
 from mesa import config
-from mesa.comandos import MENU, atender
+from mesa.comandos import MENU, atender_actualizacion
 from mesa.telegram_io import (confirmar_leidos, obtener_mensajes, preparar_polling, publicar_menu,
                               verificar_bot)
 
@@ -40,8 +40,7 @@ def escuchar(fin, reloj):
             for actualizacion in obtener_mensajes(offset=offset, espera=max(1, int(min(30, restante)))):
                 offset = actualizacion["update_id"] + 1
                 try:
-                    if "message" in actualizacion:
-                        atender(actualizacion["message"])
+                    atender_actualizacion(actualizacion)
                 except Exception as error:          # solo el tipo: los registros del repo son públicos
                     print(f"⚠️ Error al atender un mensaje: {type(error).__name__}")
                 finally:
