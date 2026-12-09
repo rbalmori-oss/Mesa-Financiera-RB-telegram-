@@ -52,6 +52,7 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
           FUENTE_DATOS: ${{ vars.FUENTE_DATOS || 'yahoo' }}
+          MAX_IA_POR_NOCHE: ${{ vars.MAX_IA_POR_NOCHE || '10' }}
           MODO_SIMULACION: ${{ inputs.simulacion && '1' || '0' }}
           TICKER: ${{ inputs.ticker }}   # se pasa como variable, nunca se pega dentro del comando
           MINUTOS: ${{ inputs.minutos }}

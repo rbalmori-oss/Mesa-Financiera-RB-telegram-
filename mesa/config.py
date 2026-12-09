@@ -39,6 +39,7 @@ MODO_SIMULACION = (_bandera("MODO_SIMULACION") or not ANTHROPIC_API_KEY
 ZONA        = _texto("ZONA", "America/Monterrey")
 HORA_INICIO = int(_texto("HORA_INICIO", "18"))
 HORA_FIN    = int(_texto("HORA_FIN", "22"))
+MAX_IA_POR_NOCHE = int(_texto("MAX_IA_POR_NOCHE", "10"))   # tope de pedidos a la IA por Telegram
 
 MAX_ANALISIS_POR_RUN = int(_texto("MAX_ANALISIS_POR_RUN", "3"))   # límite de la revisión única
 CARPETA_SALIDAS = _texto("CARPETA_SALIDAS", "salidas")

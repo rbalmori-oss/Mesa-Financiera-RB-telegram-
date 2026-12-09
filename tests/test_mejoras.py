@@ -118,3 +118,17 @@ def test_escucha_atiende_confirma_y_termina(monkeypatch):
     monkeypatch.setattr(bot_horario, "confirmar_leidos", confirmados.append)
     bot_horario.escuchar(datetime(2026, 12, 8, 22, 0, tzinfo=zona), lambda: next(horas))
     assert len(atendidos) == 1 and confirmados == [7]
+
+
+def test_tope_de_ia_por_noche(monkeypatch, buzon):
+    llamadas = []
+    monkeypatch.setattr(config, "MODO_SIMULACION", False)
+    monkeypatch.setattr(config, "FUENTE_DATOS", "yahoo")
+    monkeypatch.setattr(config, "MAX_IA_POR_NOCHE", 2)
+    monkeypatch.setattr(comandos, "_consumo", {"dia": None, "usados": 0})
+    monkeypatch.setattr(comandos, "pipeline",
+                        lambda t, avisar: llamadas.append(t) or {"entrega_3_nota": "ok", "ticker": t})
+    for _ in range(4):
+        comandos.atender(msg("/analiza AAPL"))
+    assert len(llamadas) == 2 and "Tope" in buzon[-1][1]
+    assert comandos.apartar_uso_ia("/precio")                 # con Yahoo el precio no gasta IA

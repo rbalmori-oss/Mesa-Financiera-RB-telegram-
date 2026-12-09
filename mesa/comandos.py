@@ -1,6 +1,7 @@
 """Interpreta los mensajes de Telegram (lo comparten el bot por horario, el continuo y la revisión única)."""
 import re
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from . import config
 from .agentes import agente_recolector
@@ -24,6 +25,27 @@ AYUDA = ("🤖 Mesa Financiera de 3 agentes\n"
          + "\nBatuta dirige: Iris (datos) → Euler (análisis) → Vera (nota)")
 
 
+_consumo = {"dia": None, "usados": 0}
+
+
+def consumo_de_hoy():
+    hoy = datetime.now(ZoneInfo(config.ZONA)).date()
+    if _consumo["dia"] != hoy:
+        _consumo.update(dia=hoy, usados=0)
+    return _consumo["usados"]
+
+
+def apartar_uso_ia(comando):
+    """True si se puede atender. Cuenta solo lo que gasta IA; se reinicia cada día o al reiniciar el bot."""
+    gasta = not config.MODO_SIMULACION and (comando != "/precio" or config.FUENTE_DATOS == "alphavantage")
+    if not gasta:
+        return True
+    if consumo_de_hoy() >= config.MAX_IA_POR_NOCHE:
+        return False
+    _consumo["usados"] += 1
+    return True
+
+
 def interpretar(mensaje):
     """Devuelve (comando, argumento). Entiende '/pdf@mi_bot AAPL' y la respuesta a la pregunta del ticker."""
     texto = (mensaje.get("text") or "").strip()
@@ -42,7 +64,8 @@ def interpretar(mensaje):
 def texto_estado():
     modo = "SIMULACIÓN (datos ficticios)" if config.MODO_SIMULACION else "REAL"
     return (f"⚙️ Estado\nModo: {modo}\nFuente: {config.nombre_fuente()}\n"
-            f"Horario automático: {config.HORA_INICIO}:00 a {config.HORA_FIN}:00 ({config.ZONA})")
+            f"Horario automático: {config.HORA_INICIO}:00 a {config.HORA_FIN}:00 ({config.ZONA})\n"
+            f"Análisis con IA hoy: {consumo_de_hoy()} de {config.MAX_IA_POR_NOCHE}")
 
 
 def historial_demo():
@@ -104,6 +127,10 @@ def atender(mensaje):
         ticker = normalizar_ticker(argumento)
     except ValueError:
         enviar(chat_id, f"Escribe un ticker válido. Ejemplo: {comando} MSFT")
+        return None
+
+    if not apartar_uso_ia(comando):
+        enviar(chat_id, f"🛑 Tope de {config.MAX_IA_POR_NOCHE} análisis con IA alcanzado. Vuelve mañana.")
         return None
 
     try:

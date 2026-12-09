@@ -43,6 +43,11 @@ Para probar a otra hora: Actions → *mesa-financiera* → Run workflow (deja el
 - Los términos de GitHub piden no usar Actions como parte de una aplicación sin servidor. Un bot que escucha
   4 horas diarias es un uso discutible: para algo permanente, usa un servidor propio.
 
+## Tope de gasto
+
+El bot atiende máximo **10 pedidos con IA por noche** (variable `MAX_IA_POR_NOCHE`). El contador se reinicia si el
+bot se reinicia, así que no sustituye el límite de gasto en la Consola de Claude.
+
 ## Fuente de datos
 
 Por defecto es **Yahoo Finance** (librería `yfinance`, no oficial, solo uso personal, sin llave).
@@ -72,7 +77,7 @@ Las instrucciones paso a paso están en [`docs/`](docs/): Guía del estudiante y
 ## Empezar en 1 minuto, sin llaves
 ```bash
 pip install -r requirements.txt pytest
-pytest -q                               # 34 passed
+pytest -q                               # 35 passed
 python analizar.py AAPL --simulacion    # la cadena completa con datos ficticios
 ```
 

@@ -29,7 +29,7 @@ Usa siempre estos nombres (Batuta, Iris, Euler, Vera) al explicar el sistema: co
 | Para qué | Comando |
 |---|---|
 | Instalar | `pip install -r requirements.txt pytest` |
-| Pruebas (sin llaves) | `pytest -q` → debe decir `34 passed` o más |
+| Pruebas (sin llaves) | `pytest -q` → debe decir `35 passed` o más |
 | Cadena en simulación | `python analizar.py AAPL --simulacion` |
 | Revisar configuración | `python verificar_configuracion.py` (`--datos` prueba la fuente) |
 | Cadena real | `python analizar.py AAPL` |
